@@ -1,0 +1,155 @@
+{% extends 'base.html' %}
+{% block title %}AI Coach{% endblock %}
+{% block content %}
+<div class="glass-panel" style="max-width: 800px; margin: 0 auto; height: 85vh; display: flex; flex-direction: column;">
+    <div style="padding: 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.1);">
+        <h2 style="color: var(--text-light); margin: 0; display: flex; align-items: center; gap: 10px;">
+            <span style="font-size: 1.5em;">🤖</span> AI Personal Coach
+        </h2>
+        <p style="color: var(--text-muted); margin: 5px 0 0 0; font-size: 0.9em;">
+            Ask for personalized fitness and diet advice!
+        </p>
+    </div>
+    
+    <div id="chatWindow" style="flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 15px;">
+        <!-- Initial greeting -->
+        <div style="align-self: flex-start; max-width: 80%; background: rgba(255, 255, 255, 0.05); padding: 15px; border-radius: 15px; border-bottom-left-radius: 5px; color: var(--text-light);">
+            Hi {{ current_user.username }}! I'm WatchWise Fit, your AI Personal Coach. Based on your goal of <strong>{{ current_user.fitness_goal }}</strong>, how can I help you today?
+        </div>
+        
+        {% if chat_history %}
+            {% for msg in chat_history %}
+                {% if msg.role == 'user' %}
+                    <div style="align-self: flex-end; max-width: 80%; padding: 15px; border-radius: 15px; border-bottom-right-radius: 5px; color: var(--text-light); line-height: 1.5; white-space: pre-wrap; background: linear-gradient(135deg, #10b981, #059669);">{{ msg.content }}</div>
+                {% else %}
+                    <div style="align-self: flex-start; max-width: 80%; padding: 15px; border-radius: 15px; border-bottom-left-radius: 5px; color: var(--text-light); line-height: 1.5; white-space: pre-wrap; background: rgba(255, 255, 255, 0.05);">{{ msg.content }}</div>
+                {% endif %}
+            {% endfor %}
+        {% endif %}
+    </div>
+    
+    <div style="padding: 20px; border-top: 1px solid rgba(255, 255, 255, 0.1);">
+        <form id="chatForm" style="display: flex; gap: 10px;">
+            <input type="text" id="messageInput" placeholder="Ask about workouts, diet, or form..." autocomplete="off" required
+                style="flex: 1; padding: 15px; background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 25px; color: white; outline: none; font-size: 16px;">
+            <button type="submit" id="sendBtn" class="btn" style="border-radius: 25px; padding: 0 25px; font-weight: bold; background: linear-gradient(135deg, #8b5cf6, #6d28d9); display: flex; align-items: center; justify-content: center; min-width: 80px; border: none; cursor: pointer; color: white; transition: 0.2s;">
+                Send
+            </button>
+        </form>
+    </div>
+</div>
+
+<script>
+    const chatForm = document.getElementById('chatForm');
+    const messageInput = document.getElementById('messageInput');
+    const chatWindow = document.getElementById('chatWindow');
+    const sendBtn = document.getElementById('sendBtn');
+    
+    // Auto-scroll on page load to see newest messages
+    window.addEventListener('load', () => {
+        chatWindow.scrollTop = chatWindow.scrollHeight;
+    });
+    
+    function appendMessage(isUser, text) {
+        const msgDiv = document.createElement('div');
+        msgDiv.style.alignSelf = isUser ? 'flex-end' : 'flex-start';
+        msgDiv.style.maxWidth = '80%';
+        msgDiv.style.padding = '15px';
+        msgDiv.style.borderRadius = '15px';
+        msgDiv.style.color = 'var(--text-light)';
+        msgDiv.style.lineHeight = '1.5';
+        msgDiv.style.whiteSpace = 'pre-wrap';
+        
+        if (isUser) {
+            msgDiv.style.background = 'linear-gradient(135deg, #10b981, #059669)';
+            msgDiv.style.borderBottomRightRadius = '5px';
+        } else {
+            msgDiv.style.background = 'rgba(255, 255, 255, 0.05)';
+            msgDiv.style.borderBottomLeftRadius = '5px';
+            
+            // Basic markdown formatting for bold tags
+            text = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            text = text.replace(/\*(.*?)\*/g, '<br>• $1'); 
+            msgDiv.innerHTML = text;
+            chatWindow.appendChild(msgDiv);
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+            return;
+        }
+        
+        msgDiv.textContent = text;
+        chatWindow.appendChild(msgDiv);
+        chatWindow.scrollTop = chatWindow.scrollHeight;
+    }
+    
+    function appendLoader() {
+        const msgDiv = document.createElement('div');
+        msgDiv.id = 'aiLoader';
+        msgDiv.style.alignSelf = 'flex-start';
+        msgDiv.style.background = 'rgba(255, 255, 255, 0.05)';
+        msgDiv.style.padding = '15px';
+        msgDiv.style.borderRadius = '15px';
+        msgDiv.style.borderBottomLeftRadius = '5px';
+        msgDiv.style.color = 'var(--text-muted)';
+        msgDiv.style.display = 'flex';
+        msgDiv.style.alignItems = 'center';
+        msgDiv.style.gap = '8px';
+        
+        msgDiv.innerHTML = 'Thinking<span style="animation: blink 1.4s infinite alternate;">.</span><span style="animation: blink 1.4s infinite alternate 0.2s;">.</span><span style="animation: blink 1.4s infinite alternate 0.4s;">.</span>';
+        
+        if (!document.getElementById('loaderStyles')) {
+            const style = document.createElement('style');
+            style.id = 'loaderStyles';
+            style.textContent = '@keyframes blink { 0% { opacity: 0.2; } 100% { opacity: 1; } }';
+            document.head.appendChild(style);
+        }
+        
+        chatWindow.appendChild(msgDiv);
+        chatWindow.scrollTop = chatWindow.scrollHeight;
+    }
+    
+    function removeLoader() {
+        const loader = document.getElementById('aiLoader');
+        if (loader) loader.remove();
+    }
+    
+    chatForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const text = messageInput.value.trim();
+        if (!text) return;
+        
+        appendMessage(true, text);
+        messageInput.value = '';
+        messageInput.disabled = true;
+        sendBtn.disabled = true;
+        sendBtn.style.opacity = '0.5';
+        
+        appendLoader();
+        
+        try {
+            const response = await fetch('/api/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message: text })
+            });
+            
+            removeLoader();
+            const data = await response.json();
+            
+            if (response.ok && data.response) {
+                appendMessage(false, data.response);
+            } else {
+                appendMessage(false, `Error: ${data.error || 'Failed to communicate with AI Coach.'}`);
+            }
+        } catch (error) {
+            removeLoader();
+            appendMessage(false, 'Network error. Please try again later.');
+        } finally {
+            messageInput.disabled = false;
+            sendBtn.disabled = false;
+            sendBtn.style.opacity = '1';
+            messageInput.focus();
+        }
+    });
+</script>
+{% endblock %}

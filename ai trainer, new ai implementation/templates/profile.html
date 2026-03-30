@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block title %}My Profile{% endblock %}
+{% block content %}
+<div class="glass-panel" style="max-width: 600px; margin: 40px auto; padding: 30px;">
+    <h2 style="margin-bottom: 20px; color: var(--text-light); border-bottom: 1px solid rgba(255, 255, 255, 0.1); padding-bottom: 10px;">
+        👤 My Profile
+    </h2>
+    
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div style="background: rgba(16, 185, 129, 0.2); border-left: 4px solid #10b981; padding: 10px; margin-bottom: 20px; color: #a7f3d0; font-size: 0.9em;">
+              {{ message }}
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <div style="margin-bottom: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 15px; background: rgba(0,0,0,0.2); padding: 20px; border-radius: 10px;">
+        <div>
+            <span style="color: var(--text-muted); font-size: 0.85em; text-transform: uppercase;">Username</span>
+            <div style="color: white; font-size: 1.2em; font-weight: bold;">{{ user.username }}</div>
+        </div>
+        <div>
+            <span style="color: var(--text-muted); font-size: 0.85em; text-transform: uppercase;">Gender</span>
+            <div style="color: white; font-size: 1.2em; font-weight: bold;">{{ user.gender or 'Not specified' }}</div>
+        </div>
+    </div>
+
+    <form method="POST" action="{{ url_for('profile') }}">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px;">
+            <div>
+                <label style="display: block; margin-bottom: 5px; color: var(--text-muted); font-size: 0.9em;">Weight (kg)</label>
+                <input type="number" step="0.1" name="weight_kg" value="{{ user.weight_kg or '' }}" style="width: 100%; padding: 10px; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; color: white; outline: none; transition: 0.2s;">
+            </div>
+            <div>
+                <label style="display: block; margin-bottom: 5px; color: var(--text-muted); font-size: 0.9em;">Height (cm)</label>
+                <input type="number" step="0.1" name="height_cm" value="{{ user.height_cm or '' }}" style="width: 100%; padding: 10px; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; color: white; outline: none; transition: 0.2s;">
+            </div>
+        </div>
+
+        <div style="margin-bottom: 25px;">
+            <label style="display: block; margin-bottom: 5px; color: var(--text-muted); font-size: 0.9em;">Fitness Goal</label>
+            <select name="fitness_goal" style="width: 100%; padding: 10px; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; color: white; outline: none; appearance: none;">
+                <option value="General Fitness" style="background: #1e1e1e;" {% if user.fitness_goal == 'General Fitness' %}selected{% endif %}>General Fitness</option>
+                <option value="Fat Loss" style="background: #1e1e1e;" {% if user.fitness_goal == 'Fat Loss' %}selected{% endif %}>Fat Loss</option>
+                <option value="Bulking" style="background: #1e1e1e;" {% if user.fitness_goal == 'Bulking' %}selected{% endif %}>Bulking (Muscle Gain)</option>
+            </select>
+        </div>
+
+        <button type="submit" class="btn" style="width: 100%; padding: 12px; font-weight: bold; background: linear-gradient(135deg, #3b82f6, #2563eb);">Save Profile</button>
+    </form>
+</div>
+{% endblock %}

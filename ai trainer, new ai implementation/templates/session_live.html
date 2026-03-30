@@ -1,0 +1,438 @@
+{% extends "base.html" %}
+{% set active_page = 'exercises' %}
+
+{% block title %}{{ exercise.name }} — Live Session{% endblock %}
+
+{% block head %}
+<style>
+/* Override base.html main-content padding for full-height session layout */
+.main-content {
+    padding: 0 !important;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<style>
+/* ── Reset & Base ─────────────────────────────── */
+.live-session-container {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 80px);
+    padding: 12px 16px;
+    gap: 12px;
+    box-sizing: border-box;
+}
+
+/* ── Top Header Bar ───────────────────────────── */
+.live-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #1a1e2e;
+    border-radius: 12px;
+    padding: 12px 20px;
+    border: 1px solid #2a2f45;
+    flex-shrink: 0;
+}
+.live-header-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.live-dot {
+    width: 12px;
+    height: 12px;
+    background: #ff3b3b;
+    border-radius: 50%;
+    animation: blink 1.4s ease-in-out infinite;
+    flex-shrink: 0;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+.live-header h2 {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #fff;
+    margin: 0;
+}
+.live-badge {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: #ff3b3b;
+    border: 1.5px solid rgba(255,59,59,0.45);
+    border-radius: 20px;
+    padding: 3px 10px;
+    background: rgba(255,59,59,0.1);
+}
+
+/* ── Countdown Banner ─────────────────────────── */
+.countdown-banner {
+    display: none;
+    background: linear-gradient(135deg, #2d1b00, #3d2200);
+    border: 1px solid #f59e0b;
+    border-radius: 10px;
+    padding: 10px 20px;
+    text-align: center;
+    color: #f59e0b;
+    font-weight: 700;
+    font-size: 1rem;
+    flex-shrink: 0;
+}
+.countdown-banner .big-num {
+    font-size: 2.5rem;
+    line-height: 1;
+    display: block;
+    margin-top: 4px;
+}
+
+/* ── Main Layout ──────────────────────────────── */
+.live-body {
+    display: grid;
+    grid-template-columns: 1fr 300px;
+    gap: 12px;
+    flex: 1;
+    min-height: 0;
+}
+
+/* ── Video Feed ───────────────────────────────── */
+.live-video-wrapper {
+    position: relative;
+    background: #0a0c14;
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #2a2f45;
+}
+.live-video {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
+.loader-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(10,12,20,0.92);
+    gap: 14px;
+}
+.loader-overlay h5 {
+    color: #8c9bb4;
+    font-size: 0.95rem;
+    margin: 0;
+}
+.game-over-overlay {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.85);
+    gap: 16px;
+}
+.game-over-text {
+    font-size: 2.5rem;
+    font-weight: 900;
+    color: #ff3b3b;
+    letter-spacing: 3px;
+    text-align: center;
+}
+.game-over-overlay p {
+    color: #8c9bb4;
+    font-size: 1rem;
+}
+
+/* ── Stats Panel ──────────────────────────────── */
+.live-stats-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+}
+
+.live-stat-card {
+    background: #1a1e2e;
+    border: 1px solid #2a2f45;
+    border-radius: 10px;
+    padding: 14px 18px;
+    text-align: center;
+    border-left: 4px solid transparent;
+    flex-shrink: 0;
+    transition: transform 0.15s;
+}
+.live-stat-card:hover { transform: translateX(-2px); }
+.accent-purple { border-left-color: #8b5cf6; }
+.accent-cyan   { border-left-color: #06b6d4; }
+.accent-green  { border-left-color: #10b981; }
+.accent-amber  { border-left-color: #f59e0b; }
+
+.live-stat-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: #6b7a9a;
+    margin-bottom: 6px;
+}
+.live-stat-value {
+    font-size: 2.2rem;
+    font-weight: 800;
+    color: #ffffff;
+    line-height: 1;
+}
+.live-stat-value.small { font-size: 1.6rem; }
+
+/* ── Stop Button ───────────────────────────────── */
+.stop-btn {
+    background: #dc2626;
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 11px 24px;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: background 0.2s, transform 0.1s;
+    white-space: nowrap;
+    letter-spacing: 0.5px;
+}
+.stop-btn:hover  { background: #b91c1c; transform: scale(1.03); }
+.stop-btn:active { transform: scale(0.97); }
+
+/* ── Coaching Feedback ────────────────────────── */
+.live-feedback-card {
+    background: #141828;
+    border: 1px solid #0ea5e9;
+    border-radius: 10px;
+    padding: 14px 16px;
+    flex-shrink: 0;
+    transition: box-shadow 0.3s;
+}
+.live-feedback-card.feedback-flash {
+    box-shadow: 0 0 16px rgba(14, 165, 233, 0.5);
+}
+.feedback-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: #0ea5e9;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+}
+.feedback-text {
+    color: #e2e8f0;
+    font-size: 0.95rem;
+    font-weight: 500;
+    line-height: 1.4;
+    min-height: 38px;
+}
+
+/* ── Exercise Info ────────────────────────────── */
+.live-info-card {
+    background: #1a1e2e;
+    border: 1px solid #2a2f45;
+    border-radius: 10px;
+    padding: 14px 16px;
+    flex-shrink: 0;
+}
+.live-info-card p {
+    font-size: 0.82rem;
+    color: #8c9bb4;
+    margin: 0 0 6px;
+    line-height: 1.4;
+}
+.live-info-card p:last-child { margin-bottom: 0; }
+.live-info-card strong { color: #c4cde0; }
+
+/* ── Scrollbar for side panel ─────────────────── */
+.live-stats-panel::-webkit-scrollbar { width: 4px; }
+.live-stats-panel::-webkit-scrollbar-track { background: transparent; }
+.live-stats-panel::-webkit-scrollbar-thumb { background: #2a2f45; border-radius: 2px; }
+
+@media (max-width: 768px) {
+    .live-body { grid-template-columns: 1fr; }
+    .live-stats-panel { flex-direction: row; flex-wrap: wrap; overflow-y: visible; }
+    .live-stat-card { flex: 1 1 calc(50% - 5px); text-align: center; }
+    .live-feedback-card, .live-info-card { width: 100%; }
+    .live-session-container { height: auto; }
+}
+</style>
+
+<div class="live-session-container">
+
+    <!-- TOP BAR -->
+    <div class="live-header">
+        <div class="live-header-left">
+            <span class="live-dot"></span>
+            <h2>{{ exercise.name }}</h2>
+            <span class="live-badge">LIVE</span>
+        </div>
+        <button id="stopBtn" class="stop-btn" onclick="stopSession()">
+            ⏹ End Session
+        </button>
+    </div>
+
+    <!-- COUNTDOWN BANNER -->
+    <div class="countdown-banner" id="countdownBanner">
+        GET INTO POSITION…
+        <span class="big-num" id="countdownNum">5</span>
+    </div>
+
+    <!-- MAIN LAYOUT: VIDEO + STATS -->
+    <div class="live-body">
+
+        <!-- VIDEO FEED -->
+        <div class="live-video-wrapper">
+            <img id="videoFeed"
+                 src="{{ url_for('video_feed', exercise_id=exercise.id) }}"
+                 alt="Live Camera Feed"
+                 class="live-video">
+
+            <div class="loader-overlay" id="loaderOverlay">
+                <div class="spinner-border text-info" style="width:2.5rem;height:2.5rem;" role="status"></div>
+                <h5>Connecting to camera…</h5>
+            </div>
+
+            <div class="game-over-overlay" id="gameOverOverlay">
+                <div class="game-over-text">SESSION COMPLETE</div>
+                <p>Fatigue detected — workout saved automatically</p>
+            </div>
+        </div>
+
+        <!-- STATS PANEL -->
+        <div class="live-stats-panel">
+
+            <div class="live-stat-card accent-purple">
+                <div class="live-stat-label">REPS</div>
+                <div class="live-stat-value" id="liveReps">0</div>
+            </div>
+
+            <div class="live-stat-card accent-cyan">
+                <div class="live-stat-label">STAGE</div>
+                <div class="live-stat-value small" id="liveStage">—</div>
+            </div>
+
+            <div class="live-stat-card accent-green">
+                <div class="live-stat-label">ANGLE</div>
+                <div class="live-stat-value" id="liveAngle">0°</div>
+            </div>
+
+            <div class="live-stat-card accent-amber">
+                <div class="live-stat-label">WARNINGS</div>
+                <div class="live-stat-value" id="liveWarnings">0</div>
+            </div>
+
+            <!-- COACHING FEEDBACK -->
+            <div class="live-feedback-card" id="feedbackCard">
+                <div class="feedback-label">🎙️ COACH</div>
+                <div class="feedback-text" id="liveFeedback">Get into position…</div>
+            </div>
+
+            <!-- EXERCISE INFO -->
+            <div class="live-info-card">
+                <p><strong>📷 Camera:</strong> {{ exercise.camera_view }} view</p>
+                <p><strong>🎯 Target:</strong> {{ exercise.target_angle }}</p>
+            </div>
+
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let polling = null;
+    let sessionEnded = false;
+    let lastFeedback = '';
+
+    // Hide loader once first MJPEG frame arrives
+    document.getElementById('videoFeed').addEventListener('load', function () {
+        document.getElementById('loaderOverlay').style.display = 'none';
+    });
+
+    function pollStatus() {
+        if (sessionEnded) return;
+
+        fetch('{{ url_for("session_status") }}')
+            .then(r => r.json())
+            .then(payload => {
+                const d = payload.data || {};
+                const status = payload.status;
+
+                /* ── Countdown mode ─────────────────────── */
+                if (d.mode === 'countdown') {
+                    document.getElementById('countdownBanner').style.display = 'block';
+                    document.getElementById('countdownNum').textContent = d.countdown_val || '…';
+                } else {
+                    document.getElementById('countdownBanner').style.display = 'none';
+                }
+
+                /* ── Live stats ─────────────────────────── */
+                if (d.reps !== undefined)
+                    document.getElementById('liveReps').textContent = d.reps;
+
+                if (d.stage !== undefined)
+                    document.getElementById('liveStage').textContent = d.stage || '—';
+
+                if (d.angle !== undefined)
+                    document.getElementById('liveAngle').textContent = d.angle + '°';
+
+                if (d.warnings !== undefined) {
+                    const w = document.getElementById('liveWarnings');
+                    w.textContent = d.warnings;
+                    w.style.color = d.warnings > 0 ? '#ef4444' : '#fff';
+                }
+
+                /* ── Coach tip ──────────────────────────── */
+                if (d.coach_tip && d.coach_tip !== lastFeedback) {
+                    lastFeedback = d.coach_tip;
+                    document.getElementById('liveFeedback').textContent = d.coach_tip;
+                    const card = document.getElementById('feedbackCard');
+                    card.classList.add('feedback-flash');
+                    setTimeout(() => card.classList.remove('feedback-flash'), 600);
+                }
+
+                /* ── Session complete ───────────────────── */
+                if (status === 'completed') {
+                    sessionEnded = true;
+                    clearInterval(polling);
+                    document.getElementById('gameOverOverlay').style.display = 'flex';
+                    setTimeout(() => { window.location.href = '{{ url_for("history") }}'; }, 4000);
+                }
+            })
+            .catch(err => console.log('Poll error:', err));
+    }
+
+    function stopSession() {
+        if (sessionEnded) return;
+        sessionEnded = true;
+
+        const btn = document.getElementById('stopBtn');
+        btn.innerHTML = '⏳ Stopping…';
+        btn.disabled = true;
+
+        fetch('{{ url_for("end_session_api") }}', { method: 'POST' })
+            .then(() => {
+                setTimeout(() => { window.location.href = '{{ url_for("dashboard") }}'; }, 1200);
+            })
+            .catch(() => { window.location.href = '{{ url_for("dashboard") }}'; });
+    }
+
+    // Poll every 500ms, first call after 1s
+    polling = setInterval(pollStatus, 500);
+    setTimeout(pollStatus, 1000);
+</script>
+{% endblock %}
